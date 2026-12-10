@@ -7,6 +7,10 @@ const video = byId("video");
 const status = byId("status");
 const retry = byId("retry");
 const player = byId("player");
+const playerMount = byId("player-mount");
+const playerOverlay = byId("player-overlay");
+const playButton = byId("play-video");
+const playStatus = byId("play-status");
 const clipView = byId("clip");
 const clipStatus = byId("clip-status");
 const clipBack = byId("clip-back");
@@ -18,6 +22,8 @@ let stream;
 let timer;
 let revision = 0;
 let catalogRequest;
+let youtubeRequest;
+let disposeVideo;
 
 function stopCamera() {
   revision++;
@@ -162,23 +168,150 @@ function showClipView() {
   byId("clip-title").focus();
 }
 
-function mountVideo(clip) {
-  const address = new URL("https://www.youtube-nocookie.com/embed/" + clip.youtubeId);
-  address.search = new URLSearchParams({
-    start: clip.start,
-    end: clip.stop,
-    playsinline: 1,
-    autoplay: 1,
-    rel: 0
+function loadYouTubeApi() {
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  youtubeRequest ??= new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    const timeout = setTimeout(fail, 15000);
+    function fail() {
+      clearTimeout(timeout);
+      script.remove();
+      reject(new Error("YouTube API unavailable"));
+    }
+    window.onYouTubeIframeAPIReady = () => {
+      clearTimeout(timeout);
+      resolve(window.YT);
+    };
+    script.src = "https://www.youtube.com/iframe_api";
+    script.onerror = fail;
+    document.head.append(script);
+  }).catch((error) => {
+    youtubeRequest = undefined;
+    throw error;
   });
-  const frame = document.createElement("iframe");
-  frame.title = "Filmklipp från YouTube";
-  frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
-  frame.allowFullscreen = true;
-  frame.src = address.href;
+  return youtubeRequest;
+}
+
+function clearVideo() {
+  disposeVideo?.();
+  disposeVideo = undefined;
+  playerMount.replaceChildren();
+  player.hidden = true;
+}
+
+async function mountVideo(clip) {
+  let videoPlayer;
+  let readyTimeout;
+  let disposed = false;
+  let completedViewings = 0;
+  let viewing = false;
+  const maxViewings = 2;
+
+  function showError(text) {
+    clearTimeout(readyTimeout);
+    playerOverlay.hidden = false;
+    playButton.hidden = true;
+    playStatus.textContent = text;
+  }
+
+  disposeVideo = () => {
+    disposed = true;
+    clearTimeout(readyTimeout);
+    playButton.onclick = null;
+    videoPlayer?.destroy();
+  };
+
   player.style.setProperty("--clip-ratio", clip.ratio);
-  player.replaceChildren(frame);
+  playerOverlay.hidden = false;
+  playButton.hidden = false;
+  playButton.disabled = true;
+  playButton.textContent = "Spela klippet";
+  playStatus.textContent = "Laddar klippet…";
   player.hidden = false;
+
+  try {
+    const youtube = await loadYouTubeApi();
+    if (disposed) return;
+    const mount = document.createElement("div");
+    playerMount.append(mount);
+    readyTimeout = setTimeout(() => {
+      showError("YouTube-spelaren kunde inte laddas.");
+    }, 15000);
+    videoPlayer = new youtube.Player(mount, {
+      host: "https://www.youtube-nocookie.com",
+      width: "100%",
+      height: "100%",
+      videoId: clip.youtubeId,
+      playerVars: {
+        start: clip.start,
+        end: clip.stop,
+        autoplay: 0,
+        controls: 0,
+        disablekb: 1,
+        playsinline: 1,
+        rel: 0,
+        origin: window.location.origin
+      },
+      events: {
+        onReady(event) {
+          if (disposed) return;
+          clearTimeout(readyTimeout);
+          const frame = event.target.getIframe();
+          frame.title = "Filmklipp från YouTube";
+          frame.tabIndex = -1;
+          playStatus.textContent = "";
+          playButton.hidden = false;
+          playButton.disabled = false;
+          playButton.onclick = () => {
+            if (completedViewings >= maxViewings) return;
+            viewing = true;
+            playButton.disabled = true;
+            playStatus.textContent = "Startar klippet…";
+            if (completedViewings === 0) videoPlayer.playVideo();
+            else videoPlayer.loadVideoById({
+              videoId: clip.youtubeId,
+              startSeconds: clip.start,
+              endSeconds: clip.stop
+            });
+          };
+        },
+        onStateChange(event) {
+          if (disposed || !viewing) return;
+          if (event.data === youtube.PlayerState.PLAYING) {
+            playStatus.textContent = "";
+            playerOverlay.hidden = true;
+          }
+          if (event.data === youtube.PlayerState.ENDED) {
+            viewing = false;
+            completedViewings++;
+            playerOverlay.hidden = false;
+            if (completedViewings < maxViewings) {
+              playButton.textContent = "Spela igen";
+              playButton.disabled = false;
+              playButton.focus();
+            } else {
+              playButton.hidden = true;
+              playStatus.textContent = "Tack för att du tittade.";
+            }
+          }
+        },
+        onAutoplayBlocked() {
+          if (disposed || !viewing) return;
+          viewing = false;
+          playerOverlay.hidden = false;
+          playStatus.textContent = "Uppspelningen blockerades. Tryck på knappen för att försöka igen.";
+          playButton.disabled = false;
+        },
+        onError() {
+          if (disposed) return;
+          viewing = false;
+          showError("Klippet kunde inte spelas upp.");
+        }
+      }
+    });
+  } catch {
+    if (!disposed) showError("YouTube-spelaren kunde inte laddas.");
+  }
 }
 
 async function openCard(value, fromScan = false) {
@@ -189,8 +322,7 @@ async function openCard(value, fromScan = false) {
 
   retry.hidden = true;
   clipBack.hidden = true;
-  player.hidden = true;
-  player.replaceChildren();
+  clearVideo();
   message.textContent = "Hämtar filmklippet…";
 
   let error;
@@ -229,8 +361,7 @@ async function openCard(value, fromScan = false) {
 
 function showLaunch() {
   stopCamera();
-  player.replaceChildren();
-  player.hidden = true;
+  clearVideo();
   screen.classList.remove("scanning", "watching");
   byId("scanner").hidden = true;
   byId("instruction").hidden = true;

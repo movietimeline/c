@@ -41,7 +41,13 @@
     </section>
     <section class="clip" id="clip" aria-labelledby="clip-title" hidden>
       <h2 id="clip-title" tabindex="-1">Filmklipp</h2>
-      <div class="player" id="player" hidden></div>
+      <div class="yt-embed-holder" id="player" hidden>
+        <div id="player-mount"></div>
+        <div class="player-overlay" id="player-overlay">
+          <button type="button" class="primary" id="play-video" disabled>Spela klippet</button>
+          <p class="status" id="play-status" role="status"></p>
+        </div>
+      </div>
       <p class="status" id="clip-status" role="status"></p>
       <a class="quiet" id="clip-back" href="./" hidden>Skanna ett kort</a>
     </section>
