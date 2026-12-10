@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="Skanna ett filmkort och spela upp klippet.">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Filmspelet</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="vendor/jsQR.js"></script>
+  <script defer src="scanner.js"></script>
+</head>
+<body>
+  <main class="screen" id="screen">
+    <header class="heading">
+      <h1>Filmspelet</h1>
+      <h2 id="instruction" hidden>Skanna kortet</h2>
+    </header>
+    <div class="launch" id="launch">
+      <button class="primary scan" id="scan" type="button">
+        <svg aria-hidden="true" viewBox="0 0 32 26" width="32" height="26">
+          <path fill="currentColor" fill-rule="evenodd" d="M5 5h4l2-3c.4-.7 1.1-1 2-1h6c.9 0 1.6.3 2 1l2 3h4a5 5 0 0 1 5 5v11a5 5 0 0 1-5 5H5a5 5 0 0 1-5-5V10a5 5 0 0 1 5-5Zm11 3a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15Zm0 3a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Z"/>
+        </svg>
+        Skanna
+      </button>
+    </div>
+    <section class="scanner" id="scanner" aria-labelledby="instruction" hidden>
+      <div class="camera" id="camera">
+        <video id="video" muted playsinline aria-hidden="true"></video>
+        <div class="viewfinder">
+          <span id="camera-label">Kamera</span>
+          <div class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        </div>
+      </div>
+      <p class="status" id="status" role="status"></p>
+      <div class="actions" id="scanner-actions">
+        <button type="button" class="quiet" id="retry" hidden>Starta kameran</button>
+        <button type="button" class="quiet" id="back">Tillbaka</button>
+      </div>
+    </section>
+    <section class="clip" id="clip" aria-labelledby="clip-title" hidden>
+      <h2 id="clip-title" tabindex="-1">Filmklipp</h2>
+      <div class="player" id="player" hidden></div>
+      <p class="status" id="clip-status" role="status"></p>
+      <a class="quiet" id="clip-back" href="./" hidden>Skanna ett kort</a>
+    </section>
+    <noscript>Aktivera JavaScript för att skanna kort och visa filmklipp.</noscript>
+  </main>
+</body>
+</html>

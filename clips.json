@@ -1,0 +1,29 @@
+{
+  "allowedCardSite": "./",
+  "clips": [
+    {
+      "id": "0032",
+      "active": true,
+      "youtubeId": "aqz-KE-bpKQ",
+      "start": 10,
+      "stop": 27,
+      "aspectRatio": "16:9"
+    },
+    {
+      "id": "0033",
+      "active": true,
+      "youtubeId": "aqz-KE-bpKQ",
+      "start": 35,
+      "stop": 52,
+      "aspectRatio": "4:3"
+    },
+    {
+      "id": "0034",
+      "active": false,
+      "youtubeId": "aqz-KE-bpKQ",
+      "start": 60,
+      "stop": 75,
+      "aspectRatio": "16:9"
+    }
+  ]
+}
