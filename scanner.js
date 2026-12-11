@@ -10,6 +10,7 @@ const player = byId("player");
 const playerMount = byId("player-mount");
 const playerOverlay = byId("player-overlay");
 const playButton = byId("play-video");
+const nextCard = byId("next-card");
 const playStatus = byId("play-status");
 const clipView = byId("clip");
 const clipStatus = byId("clip-status");
@@ -204,7 +205,7 @@ async function mountVideo(clip) {
   let readyTimeout;
   let disposed = false;
   let completedViewings = 0;
-  let viewing = false;
+  let playback = "idle";
   const maxViewings = 2;
 
   function showError(text) {
@@ -224,6 +225,7 @@ async function mountVideo(clip) {
   player.style.setProperty("--clip-ratio", clip.ratio);
   playerOverlay.hidden = false;
   playButton.hidden = false;
+  nextCard.hidden = true;
   playButton.disabled = true;
   playButton.textContent = "Spela klippet";
   playStatus.textContent = "Laddar klippet…";
@@ -263,48 +265,57 @@ async function mountVideo(clip) {
           playButton.hidden = false;
           playButton.disabled = false;
           playButton.onclick = () => {
-            if (completedViewings >= maxViewings) return;
-            viewing = true;
+            if (playback !== "idle" || completedViewings >= maxViewings) return;
+            playback = "starting";
             playButton.disabled = true;
             playStatus.textContent = "Startar klippet…";
-            if (completedViewings === 0) videoPlayer.playVideo();
-            else videoPlayer.loadVideoById({
-              videoId: clip.youtubeId,
-              startSeconds: clip.start,
-              endSeconds: clip.stop
-            });
+            videoPlayer.playVideo();
           };
         },
         onStateChange(event) {
-          if (disposed || !viewing) return;
-          if (event.data === youtube.PlayerState.PLAYING) {
+          if (disposed) return;
+          if (event.data === youtube.PlayerState.CUED && playback === "cueing") {
+            playback = "idle";
+            playStatus.textContent = "";
+            playButton.disabled = false;
+            playButton.focus();
+          }
+          if (event.data === youtube.PlayerState.PLAYING && playback === "starting") {
+            playback = "playing";
             playStatus.textContent = "";
             playerOverlay.hidden = true;
           }
-          if (event.data === youtube.PlayerState.ENDED) {
-            viewing = false;
+          if (event.data === youtube.PlayerState.ENDED && playback === "playing") {
             completedViewings++;
             playerOverlay.hidden = false;
             if (completedViewings < maxViewings) {
+              playback = "cueing";
               playButton.textContent = "Spela igen";
-              playButton.disabled = false;
-              playButton.focus();
+              playStatus.textContent = "Förbereder omspelning…";
+              videoPlayer.cueVideoById({
+                videoId: clip.youtubeId,
+                startSeconds: clip.start,
+                endSeconds: clip.stop
+              });
             } else {
+              playback = "idle";
               playButton.hidden = true;
-              playStatus.textContent = "Tack för att du tittade.";
+              playStatus.textContent = "";
+              nextCard.hidden = false;
+              nextCard.focus();
             }
           }
         },
         onAutoplayBlocked() {
-          if (disposed || !viewing) return;
-          viewing = false;
+          if (disposed || playback !== "starting") return;
+          playback = "idle";
           playerOverlay.hidden = false;
           playStatus.textContent = "Uppspelningen blockerades. Tryck på knappen för att försöka igen.";
           playButton.disabled = false;
         },
         onError() {
           if (disposed) return;
-          viewing = false;
+          playback = "idle";
           showError("Klippet kunde inte spelas upp.");
         }
       }
@@ -376,13 +387,24 @@ function restoreRoute() {
   else openCard(id);
 }
 
-byId("scan").addEventListener("click", () => {
+function showScanner() {
+  clearVideo();
+  screen.classList.remove("watching");
   screen.classList.add("scanning");
+  clipView.hidden = true;
   byId("launch").hidden = true;
   byId("instruction").hidden = false;
   byId("scanner").hidden = false;
   byId("back").focus();
   startCamera();
+}
+
+byId("scan").addEventListener("click", showScanner);
+nextCard.addEventListener("click", () => {
+  const address = new URL(window.location.href);
+  address.searchParams.delete("id");
+  window.history.replaceState(null, "", address);
+  showScanner();
 });
 byId("back").addEventListener("click", showLaunch);
 retry.addEventListener("click", () => {
